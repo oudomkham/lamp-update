@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Lamp control</title>
+<style>
+:root{--bg:#14181f;--panel:#1c222b;--line:#323b48;--text:#eceff3;--soft:#a3adba;--glow:#ffc46b;--glow-ink:#2b1a00;--ok:#7fd6a4;--bad:#ff9d8a;--oled:#05070a;--oled-text:#cfeaff}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);font:16px/1.5 "Segoe UI",system-ui,-apple-system,sans-serif}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:transparent;border-radius:8px;padding:10px 14px;min-height:44px}
+button:hover:not(:disabled){border-color:var(--soft)}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--glow);outline-offset:2px}
+h1{font-size:20px;margin:0;font-weight:600}
+h2{font-size:16px;margin:0 0 14px;font-weight:600}
+p{margin:0}
+.soft{color:var(--soft);font-size:14px}
+#login{max-width:400px;margin:0 auto;padding:16vh 20px 40px}
+#login h1{font-size:28px;margin-bottom:6px}
+#login form{margin-top:26px;display:grid;gap:14px}
+#login input[type=password]{width:100%;padding:12px;border-radius:8px;border:1px solid var(--line);background:var(--panel);margin-top:6px}
+.check{display:flex;gap:10px;align-items:center}.check input{width:20px;height:20px;accent-color:var(--glow)}
+.main{background:var(--glow);color:var(--glow-ink);border-color:var(--glow);font-weight:600}
+header{display:flex;gap:16px;align-items:center;justify-content:space-between;padding:16px 28px;border-bottom:1px solid var(--line)}
+#link{font-size:14px}#link.ok{color:var(--ok)}#link.bad{color:var(--bad)}
+main{display:grid;grid-template-columns:minmax(230px,280px) minmax(320px,1fr) minmax(230px,280px);gap:32px;max-width:1240px;margin:0 auto;padding:28px}
+section{min-width:0}
+.box{padding:0 0 20px;margin-bottom:20px;border-bottom:1px solid var(--line)}
+.box:last-child{border:0;margin:0}
+dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0}
+dt{color:var(--soft)}dd{margin:0;text-align:right}
+.on{color:var(--glow)}.ok{color:var(--ok)}.bad{color:var(--bad)}
+#lamp{display:block;width:100%;padding:34px 20px;border-radius:14px;font-size:24px;font-weight:600;background:var(--panel);transition:background .25s,box-shadow .25s,color .25s}
+#lamp span{display:block;font-size:14px;font-weight:400;margin-top:4px}
+#lamp.lit{background:var(--glow);color:var(--glow-ink);border-color:var(--glow);box-shadow:0 0 70px -10px rgba(255,196,107,.55)}
+#news{min-height:24px;margin:14px 0 20px;text-align:center}
+form#msg{display:grid;gap:12px}
+textarea{width:100%;resize:vertical;min-height:76px;padding:12px;border-radius:8px;border:1px solid var(--line);background:var(--panel)}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row button{flex:1 1 140px}
+.screens{display:grid;gap:8px;margin-top:18px}
+.oled{background:var(--oled);color:var(--oled-text);border:1px solid var(--line);border-radius:8px;aspect-ratio:2/1;max-width:340px;width:100%;margin:0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;font:20px/1.45 Consolas,"DejaVu Sans Mono",monospace;white-space:pre;overflow:hidden}
+.oled.idle{color:#5d6b7a}
+.acts{display:grid;gap:10px}.acts button{text-align:left;width:100%}
+.acts .sure{border-color:var(--bad);color:var(--bad)}
+.group+.group{margin-top:26px}
+@media(max-width:960px){main{grid-template-columns:1fr;gap:28px;padding:20px;max-width:560px}#mid{order:-1}header{padding:14px 20px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<div id="login">
+  <h1>Lamp control</h1>
+  <p class="soft">For Khoa's lamp and ỉn's lamp.</p>
+  <form id="loginForm">
+    <label>Password<input id="pw" type="password" autocomplete="current-password" required></label>
+    <label class="check"><input id="keep" type="checkbox" checked>Remember on this laptop</label>
+    <button class="main">Open</button>
+    <p id="loginNote" class="soft" role="status"></p>
+  </form>
+</div>
+
+<div id="app" hidden>
+  <header>
+    <h1>Lamp control</h1>
+    <span id="link" role="status">Connecting...</span>
+    <button id="logout">Log out</button>
+  </header>
+  <main>
+    <section aria-label="Status">
+      <div class="box"><h2>Box A, Khoa</h2><dl>
+        <dt>Internet</dt><dd id="aOnline">-</dd>
+        <dt>Lamp</dt><dd id="aLamp">-</dd>
+        <dt>Message mode</dt><dd id="aMsg">-</dd></dl></div>
+      <div class="box"><h2>Box B, ỉn</h2><dl>
+        <dt>Internet</dt><dd id="bOnline">-</dd>
+        <dt>Lamp</dt><dd id="bLamp">-</dd>
+        <dt>Magnet</dt><dd id="bMagnet">-</dd></dl></div>
+      <div class="box"><h2>Together</h2><dl>
+        <dt>Lamps</dt><dd id="linked">-</dd></dl></div>
+    </section>
+
+    <section id="mid" aria-label="Lamp and message">
+      <button id="lamp" disabled>Lamp<span></span></button>
+      <p id="news" role="status"></p>
+      <form id="msg">
+        <h2 style="margin:0">Message to ỉn</h2>
+        <textarea id="text" aria-label="Message to ỉn" placeholder="Type here, then press Enter"></textarea>
+        <p id="hint" class="soft">Max 3 lines of 16 letters.</p>
+        <div class="row"><button class="main" id="send">Send</button><button type="button" id="unmsg">Remove message</button></div>
+      </form>
+      <div class="screens"><p class="soft" id="oledName" style="text-align:center">Now on ỉn's screen</p><div id="oled" class="oled idle">Clock</div></div>
+    </section>
+
+    <section aria-label="Settings">
+      <div class="group"><h2>Settings</h2><div class="acts">
+        <button id="linkBtn">Disconnect the lamps</button>
+        <button id="reedBtn">Ignore the magnet</button></div></div>
+      <div class="group"><h2>Restart</h2><div class="acts">
+        <button data-sure="restartA">Restart Box A</button>
+        <button data-sure="restartB">Restart Box B</button></div></div>
+      <div class="group"><h2>Code</h2><div class="acts">
+        <button data-sure="updateB">Update Box B's code</button>
+        <p class="soft">Upload BoxB.bin to GitHub first, then wait 5 minutes.</p></div></div>
+    </section>
+  </main>
+</div>
+
+<script>
+"use strict";
+const BROKER = "wss://broker.hivemq.com:8884/mqtt";
+const $ = id => document.getElementById(id);
+const enc = new TextEncoder(), dec = new TextDecoder();
+const store = {
+  get(){ try { return localStorage.getItem("lampPw") || ""; } catch { return ""; } },
+  set(v){ try { v ? localStorage.setItem("lampPw", v) : localStorage.removeItem("lampPw"); } catch {} }
+};
+
+/* ---------- lock: the same AES-256-GCM as in the boxes ---------- */
+let room = "", key = null;
+const toHex = b => Array.from(b, x => x.toString(16).padStart(2, "0")).join("");
+const fromHex = h => /^([0-9a-f]{2})+$/.test(h) ? Uint8Array.from(h.match(/../g), x => parseInt(x, 16)) : null;
+const sha = async t => new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(t)));
+async function setPassword(pw){
+  room = "lampweb-" + toHex((await sha("lamp-room:" + pw)).slice(0, 8));
+  key = await crypto.subtle.importKey("raw", await sha("lamp-key:" + pw), "AES-GCM", false, ["encrypt", "decrypt"]);
+}
+async function lock(topic, ts, text){
+  const body = enc.encode(text), plain = new Uint8Array(8 + body.length);
+  new DataView(plain.buffer).setBigUint64(0, BigInt(ts), true);
+  plain.set(body, 8);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const out = new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM", iv, additionalData:enc.encode(topic)}, key, plain));
+  return toHex(iv) + toHex(out);
+}
+async function unlock(topic, hex){
+  const b = fromHex(hex);
+  if (!b || b.length < 36) return null;
+  try {
+    const p = new Uint8Array(await crypto.subtle.decrypt({name:"AES-GCM", iv:b.slice(0, 12), additionalData:enc.encode(topic)}, key, b.slice(12)));
+    return {ts: Number(new DataView(p.buffer).getBigUint64(0, true)), text: dec.decode(p.slice(8))};
+  } catch { return null; }
+}
+
+/* ---------- small MQTT client ---------- */
+let ws = null, ready = false, inBuf = new Uint8Array(0), retry = 0, run = 0;
+const str = s => { const b = enc.encode(s); return [b.length >> 8, b.length & 255, ...b]; };
+function packet(type, body){
+  const len = []; let n = body.length;
+  do { let d = n % 128; n = n >> 7; if (n) d |= 128; len.push(d); } while (n);
+  ws.send(Uint8Array.from([type, ...len, ...body]));
+}
+function connect(){
+  const my = ++run;
+  clearTimeout(retry);
+  ready = false; inBuf = new Uint8Array(0);
+  ws = new WebSocket(BROKER, "mqtt");
+  ws.binaryType = "arraybuffer";
+  ws.onopen = () => packet(0x10, [...str("MQTT"), 4, 2, 0, 60, ...str("web-" + toHex(crypto.getRandomValues(new Uint8Array(8))))]);
+  ws.onmessage = e => { if (my === run) receive(new Uint8Array(e.data)); };
+  ws.onclose = () => { if (my !== run) return; ready = false; draw(); retry = setTimeout(connect, 3000); };
+}
+function disconnect(){ run++; clearTimeout(retry); ready = false; if (ws) ws.close(); ws = null; }
+function receive(chunk){
+  const all = new Uint8Array(inBuf.length + chunk.length);
+  all.set(inBuf); all.set(chunk, inBuf.length); inBuf = all;
+  for (;;) {
+    let len = 0, mul = 1, i = 1, d;
+    do { if (i >= inBuf.length) return; d = inBuf[i++]; len += (d & 127) * mul; mul *= 128; } while (d & 128);
+    if (inBuf.length < i + len) return;
+    const type = inBuf[0] >> 4, qos = (inBuf[0] >> 1) & 3, body = inBuf.slice(i, i + len);
+    inBuf = inBuf.slice(i + len);
+    if (type === 2 && body[1] === 0) packet(0x82, [0, 1, ...str(room + "/webstate"), 0]);
+    if (type === 9) { ready = true; openedAt = Date.now(); hi(); draw(); }
+    if (type === 3) {
+      const tl = body[0] * 256 + body[1];
+      gotState(dec.decode(body.slice(2, 2 + tl)), dec.decode(body.slice(2 + tl + (qos ? 2 : 0))));
+    }
+  }
+}
+
+/* ---------- talk to Box A ---------- */
+let state = null, stateAt = 0, stateTs = 0, clock = 0, lastTs = 0, openedAt = 0, waiting = 0, newsText = "";
+async function send(text){
+  if (!ready) return;
+  let ts = Date.now() + clock;                           // Box A's clock decides
+  if (text !== "hi") ts = lastTs = Math.max(lastTs + 1, ts);
+  const topic = room + "/webcmd", data = await lock(topic, ts, text);
+  if (ready) packet(0x30, [...str(topic), ...enc.encode(data)]);
+}
+const hi = () => send("hi");
+async function command(text){
+  waiting = Date.now(); news("Sending...");
+  await send(text);
+  setTimeout(() => { if (waiting && Date.now() - waiting >= 4900) { waiting = 0; news("No answer from Box A. Try again.", true); } }, 5000);
+}
+async function gotState(topic, hex){
+  const my = run, m = await unlock(topic, hex);
+  if (!m || my !== run || m.ts < stateTs) return;
+  const f = m.text.split("|");
+  if (f[0] !== "1" || f.length < 11) return;
+  const on = i => f[i] === "1";
+  stateTs = m.ts; clock = m.ts - Date.now(); stateAt = Date.now();
+  state = {bOnline:on(1), lamp:on(2), linked:on(3), noReed:on(4), allowed:on(5), msgMode:on(6), bLamp:on(7), pending:on(8), popup:f[9], msg:f.slice(10).join("|")};
+  if (waiting) { waiting = 0; if (!state.popup) news("Done"); }
+  if (state.popup) news(explain(state.popup), /failed|offline|no magnet|too long|Solo|link|back/i.test(state.popup));
+  draw();
+}
+function explain(p){
+  return ({
+    "ỉn: no magnet":"The lamps can't turn on: Box B has no magnet.",
+    "ỉn is offline":"Box B is offline.",
+    "Send failed":"The message was not sent. Box B did not answer.",
+    "No msg in Solo":"Reconnect the lamps first, then send a message.",
+    "Msg too long":"The message is too long.",
+    "Msg removed":"Message removed.",
+    "Asking ỉn...":"Asking Box B to update...",
+    "Updating ỉn...":"Box B is updating. Don't unplug it.",
+    "Update done":"Update done. Box B has the new code.",
+    "Update failed":"Update failed. Box B still has the old code.",
+    "Old code is back":"The new code did not work. Box B went back to the old code.",
+    "No update link":"Box B has no update link in its code.",
+    "Restarting ỉn":"Box B is restarting.",
+    "Restarting...":"Box A is restarting. Wait about 20 seconds.",
+    "Reed OFF":"The magnet is now ignored.", "Reed ON":"The magnet is used again.",
+    "Reconnected":"The lamps work together again.", "Disconnected":"The lamps now work alone."
+  })[p] || p;
+}
+
+/* ---------- message ---------- */
+const GOOD = /^[\x20-\x7eÀ-ÃÈ-ÊÌÍÒ-ÕÙÚÝà-ãè-êìíò-õùúýĂăĐđĨĩŨũƠơƯưẠ-ỹ]*$/;
+const clean = t => t.normalize("NFC").replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/…/g, "...").replace(/[–—]/g, "-").replace(/\s+/g, " ").trim();
+function wrap(text){                     // the same rule as in the boxes
+  const lines = []; let line = "";
+  for (const w of text.split(" ")) for (let i = 0; i < w.length; i += 16) {
+    const part = w.slice(i, i + 16);
+    if (line && line.length + 1 + part.length > 16) { lines.push(line); line = ""; }
+    line = line ? line + " " + part : part;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+function checkText(){
+  const t = clean($("text").value);
+  if (!t) return {t, why:""};
+  if (!GOOD.test(t)) return {t, why:"The lamp's screen can't show emoji or special signs. Please delete them."};
+  if (wrap(t).length > 3) return {t, why:"Too long. Max 3 lines of 16 letters."};
+  return {t, ok:true, why:""};
+}
+
+/* ---------- screen ---------- */
+const alive = () => ready && state && Date.now() - stateAt < 25000;
+function news(t, bad){ newsText = t; $("news").textContent = t; $("news").className = bad ? "bad" : "soft"; }
+function put(id, text, cls){ $(id).textContent = text; $(id).className = cls || ""; }
+function draw(){
+  const a = alive(), s = state || {}, b = a && s.bOnline;
+  const link = $("link");
+  if (!ready) { link.textContent = "Connecting to the internet..."; link.className = ""; }
+  else if (a) { link.textContent = "Connected to Box A"; link.className = "ok"; }
+  else if (Date.now() - openedAt < 6000) { link.textContent = "Looking for Box A..."; link.className = ""; }
+  else { link.textContent = state ? "Box A is offline" : "No answer. Box A is offline, or the password is wrong."; link.className = "bad"; }
+
+  put("aOnline", a ? "Online" : "-", a ? "ok" : "");
+  put("aLamp", a ? (s.lamp ? "ON" : "OFF") : "-", a && s.lamp ? "on" : "");
+  put("aMsg", a ? (s.msgMode ? "ON" : "OFF") : "-");
+  put("bOnline", a ? (b ? "Online" : "Offline") : "-", a ? (b ? "ok" : "bad") : "");
+  put("bLamp", b ? (s.bLamp ? "ON" : "OFF") : "-", b && s.bLamp ? "on" : "");
+  put("bMagnet", !a ? "-" : s.noReed ? "Ignored" : !b ? "-" : s.allowed ? "Yes" : "No magnet", b && !s.noReed && !s.allowed ? "bad" : "");
+  put("linked", a ? (s.linked ? "Connected" : "Solo (each works alone)") : "-");
+
+  const lamp = $("lamp"), both = b && s.linked;
+  lamp.disabled = !a;
+  lamp.classList.toggle("lit", !!(a && s.lamp));
+  lamp.firstChild.data = !a ? "Lamp" : s.lamp ? "Lamp is ON" : "Lamp is OFF";
+  lamp.lastChild.textContent = !a ? "" : (s.lamp ? "Click to turn OFF " : "Click to turn ON ") + (both ? "both lamps" : "Box A's lamp only");
+
+  const c = checkText();
+  $("send").disabled = !(b && s.linked && c.ok) || s.pending;
+  $("unmsg").disabled = !(a && (s.msg || s.msgMode));
+  $("hint").textContent = c.why || (a && !s.linked ? "Reconnect the lamps to send messages." : a && !b ? "Box B is offline, so you can't send now." : "Max 3 lines of 16 letters.");
+  $("hint").className = c.why ? "bad" : "soft";
+  const o = $("oled"), draft = c.ok;
+  $("oledName").textContent = draft ? "It will look like this" : "Now on ỉn's screen";
+  o.className = "oled" + (draft || (a && s.msg) ? "" : " idle");
+  o.textContent = draft ? wrap(c.t).join("\n") : a && s.msg ? wrap(s.msg).join("\n") : a ? "Clock" : "-";
+
+  $("linkBtn").disabled = $("reedBtn").disabled = !a;
+  $("linkBtn").textContent = a && !s.linked ? "Reconnect the lamps" : "Disconnect the lamps";
+  $("reedBtn").textContent = a && s.noReed ? "Use the magnet again" : "Ignore the magnet";
+  for (const x of document.querySelectorAll("[data-sure]")) x.disabled = x.dataset.sure === "restartA" ? !a : !b;
+}
+
+$("lamp").onclick = () => command(state.lamp ? "lamp 0" : "lamp 1");
+$("linkBtn").onclick = () => command(state.linked ? "link 0" : "link 1");
+$("reedBtn").onclick = () => command(state.noReed ? "reed 1" : "reed 0");
+$("unmsg").onclick = () => command("unmsg");
+$("text").oninput = draw;
+$("text").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("msg").requestSubmit($("send")); } };
+$("msg").onsubmit = e => {
+  e.preventDefault();
+  const c = checkText();
+  if (!c.ok || $("send").disabled) return;
+  command("msg " + c.t);
+  $("text").value = ""; draw();
+};
+for (const x of document.querySelectorAll("[data-sure]")) {     // click two times
+  const label = x.textContent; let t = 0;
+  const reset = () => { clearTimeout(t); t = 0; x.textContent = label; x.classList.remove("sure"); };
+  x.onclick = () => {
+    if (t) { reset(); command(x.dataset.sure); return; }
+    x.textContent = "Are you sure? Click again"; x.classList.add("sure"); t = setTimeout(reset, 4000);
+  };
+}
+
+/* ---------- start ---------- */
+async function open(pw){
+  if (!window.crypto || !crypto.subtle) { $("loginNote").textContent = "Open this page with https:// in Chrome or Edge."; return; }
+  await setPassword(pw);
+  state = null; stateTs = 0; clock = 0; lastTs = 0; waiting = 0; openedAt = Date.now(); news("");
+  $("login").hidden = true; $("app").hidden = false;
+  draw(); connect();
+}
+$("loginForm").onsubmit = e => {
+  e.preventDefault();
+  const pw = $("pw").value.trim();
+  if (!pw) return;
+  store.set($("keep").checked ? pw : "");
+  $("pw").value = "";
+  open(pw);
+};
+$("logout").onclick = () => { store.set(""); disconnect(); key = null; state = null; $("app").hidden = true; $("login").hidden = false; $("pw").focus(); };
+setInterval(() => { if (!$("app").hidden) draw(); }, 1000);
+setInterval(() => { if (ready) hi(); }, 30000);
+setInterval(() => { if (ready) packet(0xC0, []); }, 40000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && ready) hi(); });
+if (store.get()) open(store.get()); else $("pw").focus();
+</script>
+</body>
+</html>
